@@ -21,7 +21,7 @@ export type {
 export function checkWhatsAppConfig(): boolean {
   const token = env.WHATSAPP_ACCESS_TOKEN;
   const phoneId = env.WHATSAPP_PHONE_NUMBER_ID;
-  return !!(token && phoneId && !token.includes('replace_me') && !phoneId.includes('replace_me'));
+  return !!(token && /^\d+$/.test(phoneId) && !/replace_me|missing_|your_whatsapp/i.test(token));
 }
 
 export function buildAlertMessage(
