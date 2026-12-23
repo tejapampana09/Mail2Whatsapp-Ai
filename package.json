@@ -1,7 +1,7 @@
 {
   "name": "mail2whatsapp-ai",
   "version": "1.0.0",
-  "description": "Connect your inbox to classify and summarize incoming emails instantly with Gemini AI and simulate WhatsApp routing.",
+  "description": "Connect your inbox to classify and summarize incoming emails instantly with Gemini AI and route notifications through WhatsApp Cloud API.",
   "type": "module",
   "scripts": {
     "preinstall": "node -e \"const major = Number(process.versions.node.split('.')[0]); if (major < 20) { console.error('ERROR: Mail2WhatsApp requires Node.js 20 LTS or higher.'); process.exit(1); }\"",
