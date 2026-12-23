@@ -91,7 +91,7 @@ export async function sendWhatsAppAlert(
   const templateLang = env.WHATSAPP_TEMPLATE_LANG || 'en';
   const messageText = buildAlertMessage(emailDetails, aiMetadata);
 
-  let payload: any = {
+  const payload: any = {
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
     to: cleanNumber.replace(/^\+/, '')
@@ -164,17 +164,17 @@ export async function sendWhatsAppDigest(
   const digestTemplateName = env.WHATSAPP_DIGEST_TEMPLATE_NAME;
   const digestTemplateLang = env.WHATSAPP_DIGEST_TEMPLATE_LANG || 'en';
 
-  let payload: any = {
+  const payload: any = {
     messaging_product: 'whatsapp',
     recipient_type: 'individual',
     to: cleanNumber.replace(/^\+/, '')
   };
 
   const top3Str = stats.topSubjects.length > 0
-    ? stats.topSubjects.map((s, i) => (i + 1) + '. ' + sanitizeWhatsAppParam(s, 45)).join(' | ')
+    ? stats.topSubjects.slice(0, 3).map((s, i) => (i + 1) + '. ' + sanitizeWhatsAppParam(s, 45)).join(' | ')
     : 'None';
 
-  let messageType: 'TEMPLATE_NOTIFICATION' | 'SESSION_MESSAGE' | 'DIGEST' = 'DIGEST';
+  const messageType = 'DIGEST' as const;
 
   if (digestTemplateName) {
     payload.type = 'template';
@@ -200,7 +200,7 @@ export async function sendWhatsAppDigest(
     body += '🔴 *Urgent:* ' + stats.high + '  |  🟡 *Important:* ' + stats.medium + '  |  🔵 *Routine:* ' + stats.low + '\n\n';
     if (stats.topSubjects.length > 0) {
       body += '⚡ *Top Priority Emails:*\n';
-      stats.topSubjects.forEach((s, idx) => {
+      stats.topSubjects.slice(0, 3).forEach((s, idx) => {
         body += (idx + 1) + '. ' + s + '\n';
       });
     }
