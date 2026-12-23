@@ -8,7 +8,7 @@ import {
 } from '../../database/db';
 import { classifyWhatsAppError } from './whatsapp.types';
 
-async function executeMetaGraphDispatch(payload: any, allowAutoRegister = true): Promise<{ success: boolean; messageId?: string; error?: string; isTransient?: boolean }> {
+async function executeMetaGraphDispatch(payload: any): Promise<{ success: boolean; messageId?: string; error?: string; isTransient?: boolean }> {
   const token = env.WHATSAPP_ACCESS_TOKEN;
   const phoneId = env.WHATSAPP_PHONE_NUMBER_ID;
 
@@ -42,30 +42,6 @@ async function executeMetaGraphDispatch(payload: any, allowAutoRegister = true):
     }
 
     if (!res.ok) {
-      // Auto-recovery for code 133010: Attempt automated phone registration
-      if (resJson?.error?.code === 133010 && allowAutoRegister) {
-        console.warn(`[WhatsApp] Account not registered (#133010). Attempting automatic registration for phoneId ${phoneId}...`);
-        try {
-          const regRes = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/register`, {
-            method: 'POST',
-            headers: {
-              'Authorization': 'Bearer ' + token,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ messaging_product: 'whatsapp', pin: '123456' }),
-            signal: AbortSignal.timeout(10000)
-          });
-          const regJson = await regRes.json();
-          if (regRes.ok && regJson?.success) {
-            console.log(`[WhatsApp] Auto-registration succeeded for ${phoneId}. Retrying message dispatch...`);
-            await new Promise(r => setTimeout(r, 1000));
-            return executeMetaGraphDispatch(payload, false);
-          }
-        } catch (regErr: any) {
-          console.error('[WhatsApp] Auto-registration failed:', regErr.message);
-        }
-      }
-
       const classified = classifyWhatsAppError(res.status, resJson?.error);
       return {
         success: false,
@@ -75,6 +51,7 @@ async function executeMetaGraphDispatch(payload: any, allowAutoRegister = true):
     }
 
     const messageId = resJson?.messages?.[0]?.id;
+    if (!messageId) return { success: false, error: 'Meta response missing message ID; delivery outcome unknown.', isTransient: false };
     return { success: true, messageId };
   } catch (err: any) {
     return {
@@ -123,20 +100,8 @@ export async function processOutboxBatch(): Promise<{ processed: number; sent: n
       }
 
       const startTime = Date.now();
-      let dispatchResult = await executeMetaGraphDispatch(payload);
+      const dispatchResult = await executeMetaGraphDispatch(payload);
       metricsService.recordLatency(Date.now() - startTime);
-
-      if (!dispatchResult.success && payload.type === 'template' && (dispatchResult.error?.includes('132018') || dispatchResult.error?.includes('132001'))) {
-        const fallbackText = payload.template?.components?.[0]?.parameters?.[4]?.text || 'Urgent Email Notification';
-        payload = {
-          messaging_product: 'whatsapp',
-          recipient_type: 'individual',
-          to: job.phone_number,
-          type: 'text',
-          text: { preview_url: false, body: `📬 *Email Alert*\n━━━━━━━━━━━━━━━\n${fallbackText}\n━━━━━━━━━━━━━━━\n🤖 _Mail2WhatsApp AI_` }
-        };
-        dispatchResult = await executeMetaGraphDispatch(payload);
-      }
 
       if (dispatchResult.success) {
         await updateOutboxJobStatus(job.id, 'SENT', {
