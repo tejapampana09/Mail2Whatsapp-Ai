@@ -96,6 +96,7 @@ function parseEnvironment() {
     for (const issue of result.error.issues) {
       console.warn(' - ' + issue.path.join('.') + ': ' + issue.message);
     }
+    if ((process.env.NODE_ENV || 'production') === 'production') throw new Error('Invalid production environment configuration');
     return envSchema.parse({
       ...process.env,
       JWT_SECRET: process.env.JWT_SECRET || 'dev_secret_fallback_minimum_16_characters_key_2026',
